@@ -1,7 +1,7 @@
 // 離線快取：首次載入後所有檔案存入 Cache，之後不需聯網。
 // 策略：先回快取（秒開、離線可用），同時背景向網路更新；更新內容下次開啟生效。
 // 修改檔案清單時請遞增 CACHE 版本。
-const CACHE = "gua-helper-v4";
+const CACHE = "gua-helper-v5";
 const ASSETS = [
   "./",
   "./index.html",

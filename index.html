@@ -41,8 +41,20 @@
     }
     .click-area:hover { border-color: var(--accent); }
     .click-area.busy { pointer-events: none; opacity: .6; }
-    .modes { display: flex; justify-content: center; gap: 20px; margin-top: 12px; flex-wrap: wrap; }
-    .modes label { cursor: pointer; }
+    .switch {
+      position: relative; display: grid; grid-template-columns: 1fr 1fr; width: 260px; max-width: 100%;
+      margin: 14px auto 0; padding: 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--border);
+    }
+    .switch .knob {
+      position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px;
+      background: var(--accent); transition: transform .25s ease;
+    }
+    .switch[data-mode=coin] .knob { transform: translateX(100%); }
+    .switch button {
+      position: relative; border: 0; background: none; padding: 6px 0; font-size: 1em; letter-spacing: .1em;
+      color: var(--muted); transition: color .25s;
+    }
+    .switch button[aria-checked=true] { color: #fff; font-weight: bold; }
     .reset-row { text-align: center; margin-top: 8px; }
     .coins { display: flex; justify-content: center; gap: 12px; margin: 4px 0 10px; }
     .coin {
@@ -117,15 +129,15 @@
 <body>
 <main>
   <h1>意念起卦</h1>
-  <div class="tip">靜心默念所問之事，再點擊下方區塊起卦</div>
-  <input type="text" id="question" maxlength="120" placeholder="所問之事（選填，會一併記錄）" />
-  <div class="modes" role="radiogroup" aria-label="起卦模式">
-    <label><input type="radio" name="mode" value="auto" checked> 全自動</label>
-    <label><input type="radio" name="mode" value="manual"> 手動擲錢（按六次）</label>
-    <label><input type="radio" name="mode" value="meihua"> 梅花・時間（至毫秒）</label>
+  <div class="tip">默念所問，心動即起</div>
+  <input type="text" id="question" maxlength="120" placeholder="所問之事" />
+  <div class="switch" role="radiogroup" aria-label="起卦方式">
+    <span class="knob"></span>
+    <button type="button" role="radio" data-mode="meihua">梅花易數</button>
+    <button type="button" role="radio" data-mode="coin">金錢卦</button>
   </div>
-  <div class="click-area" id="draw">點此起卦</div>
-  <div class="reset-row"><button id="reset" hidden>重新擲</button></div>
+  <div class="click-area" id="draw">起卦</div>
+  <div class="reset-row"><button id="reset" hidden>重擲</button></div>
 
   <div id="result"></div>
 
@@ -152,11 +164,16 @@ const POS = ["初", "二", "三", "四", "五", "上"];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// ---- 起卦：三錢法；每爻 6 老陰(動) / 7 少陽 / 8 少陰 / 9 老陽(動) ----
-function tossCoins() {
-  const r = new Uint8Array(3);
-  crypto.getRandomValues(r);
-  return [...r].map(v => (v & 1) ? 3 : 2); // 3 = 正面，2 = 反面
+// ---- 金錢卦：每次點擊取當下毫秒時刻，雜湊後定三枚錢正反 ----
+// 每爻 6 老陰(動) / 7 少陽 / 8 少陰 / 9 老陽(動)；3 = 正面，2 = 反面
+function fmix32(h) {
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function coinsAt(t) {
+  const h = fmix32((t >>> 0) ^ fmix32(Math.floor(t / 4294967296) + 0x9e3779b9));
+  return [0, 11, 22].map(s => ((h >>> s) & 1) ? 3 : 2);
 }
 const LINE_NAME = { 6: "老陰（動）", 7: "少陽", 8: "少陰", 9: "老陽（動）" };
 
@@ -198,11 +215,20 @@ function meihuaCast(d) {
     },
   };
 }
+const pad = (n, w = 2) => String(n).padStart(w, "0");
+const clockOf = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`; };
+const coinText = cs => cs.map(c => c === 3 ? "正" : "反").join("");
+function coinCalcHTML(c) {
+  const rows = c.times.map((t, i) => {
+    const cs = coinsAt(t), v = cs.reduce((a, b) => a + b, 0);
+    return `${POS[i]}爻　${clockOf(t)}　${coinText(cs)} ＝ ${v} ${LINE_NAME[v]}`;
+  }).reverse().join("<br>");
+  return `<div class="sec calc"><h3>金錢卦取數</h3>${rows}</div>`;
+}
 function meihuaCalcHTML(c) {
   const t = new Date(c.t);
-  const pad = (n, w = 2) => String(n).padStart(w, "0");
-  const clock = `${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}.${pad(t.getMilliseconds(), 3)}`;
-  return `<div class="sec calc"><h3>梅花・時間起卦計算</h3>
+  const clock = clockOf(c.t);
+  return `<div class="sec calc"><h3>梅花易數取數</h3>
     起卦時刻：${t.toLocaleDateString("zh-TW")} ${clock}（農曆 ${c.lunar}，${c.yearBranch}年 ${c.hourBranch}時）<br>
     年支 ${c.yearBranch}=${c.y}　＋　月 ${c.m}　＋　日 ${c.d}　＋　時 ${c.hourBranch}=${c.h}　＝　<b>${c.sumA}</b><br>
     上卦：${c.sumA} ÷ 8 餘 ${c.sumA % 8} → ${c.up} ${XIANTIAN[c.up]}<br>
@@ -318,7 +344,7 @@ function readingHTML(rec, open = true) {
     <div class="pair">
       <div class="hexbox"><div class="label">本卦</div>${linesHTML(rec.lines)}<div class="name">${ben.full}</div></div>
       ${bian ? `<div class="arrow">→</div>
-      <div class="hexbox"><div class="label">之卦（變卦）</div>${linesHTML(bitsToLines(bian.bits))}<div class="name">${bian.full}</div></div>` : ""}
+      <div class="hexbox"><div class="label">之卦</div>${linesHTML(bitsToLines(bian.bits))}<div class="name">${bian.full}</div></div>` : ""}
     </div>
     <div class="summary-line">
       <b>現況（本卦）</b>：${esc(ben.plain)}<br>
@@ -326,9 +352,9 @@ function readingHTML(rec, open = true) {
       ${moving.length ? `動爻：${moving.map(i => yaoLabel(i, isYang(rec.lines[i]))).join("、")}` : "六爻安靜，事態穩定、無變化"}
     </div>
     <div class="sec guide">${readingGuide(ben, bian, moving)}</div>
-    ${rec.calc?.method === "meihua" ? meihuaCalcHTML(rec.calc) : ""}
+    ${rec.calc?.method === "meihua" ? meihuaCalcHTML(rec.calc) : rec.calc?.method === "coin" ? coinCalcHTML(rec.calc) : ""}
     <details><summary>什麼是本卦、之卦？</summary>
-      <div class="sec">【梅花・時間】由起卦時刻算出上下卦，固定只有一個動爻（見上方計算）。<br>【三錢法】三枚錢擲一次得一爻，由下往上共六次。正面記 3、反面記 2，三枚相加：<br>
+      <div class="sec">梅花易數：以起卦時刻算出上下卦，只有一個動爻。<br>金錢卦：每點一次，以當下時刻定三枚錢正反，得一爻，由下往上六次成卦。正面記 3、反面記 2，三枚相加：<br>
       ・7 少陽、8 少陰：<b>靜爻</b>，不變。<br>
       ・9 老陽（○）、6 老陰（×）：<b>動爻</b>，陽極變陰、陰極變陽。</div>
       <div class="sec"><b>本卦</b>＝擲出的原卦，代表所問之事的<b>現況與起點</b>。<br>
@@ -347,6 +373,7 @@ function saveHistory(list) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(list.slice(0, MAX_RECORDS))); }
   catch { setStatus("無法寫入本機儲存（可能為私密瀏覽模式），紀錄不會保留。"); }
 }
+const methodName = r => r.calc?.method === "meihua" ? "梅花易數" : "金錢卦";
 const fmtTime = t => new Date(t).toLocaleString("zh-TW", { hour12: false });
 
 function renderHistory() {
@@ -359,8 +386,8 @@ function renderHistory() {
       <summary>
         ${linesHTML(rec.lines, { small: true })}
         <div class="meta">
-          <div class="time">${fmtTime(rec.t)}<span class="method">${rec.calc?.method === "meihua" ? "梅花・時間" : "三錢法"}</span></div>
-          <div class="q">${rec.q ? esc(rec.q) : "（未填問題）"}</div>
+          <div class="time">${fmtTime(rec.t)}<span class="method">${methodName(rec)}</span></div>
+          ${rec.q ? `<div class="q">${esc(rec.q)}</div>` : ""}
           <div>${ben.full}${bian ? " → " + bian.full : ""}</div>
         </div>
         <span class="badge ${vd.cls}">${vd.v}</span>
@@ -400,7 +427,7 @@ $("clear").onclick = () => {
 $("export").onclick = () => {
   const list = loadHistory().map(r => {
     const { ben, bian, moving } = analyze(r.lines);
-    return { 時間: fmtTime(r.t), 方法: r.calc?.method === "meihua" ? "梅花・時間（毫秒）" : "三錢法", 問題: r.q, 爻值由下而上: r.lines.join(""), 本卦: ben.full, 之卦: bian ? bian.full : "", 動爻: moving.map(i => POS[i]).join("") };
+    return { 時間: fmtTime(r.t), 方法: methodName(r), 問題: r.q, 爻值由下而上: r.lines.join(""), 本卦: ben.full, 之卦: bian ? bian.full : "", 動爻: moving.map(i => POS[i]).join("") };
   });
   const blob = new Blob([JSON.stringify(list, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
@@ -410,44 +437,51 @@ $("export").onclick = () => {
   URL.revokeObjectURL(a.href);
 };
 
-// ---- 起卦流程：全自動（一按六爻）／手動（一按一爻，按六次）----
+// ---- 起卦流程：梅花易數（點一次）／金錢卦（點六次，一次一爻）----
 const MODE_KEY = "gua-mode";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let mode = "auto";
-let pending = [];   // 手動模式已擲出的爻
+let mode = "meihua";
+let pending = [];   // 金錢卦已擲出的爻值
+let times = [];     // 金錢卦每爻的點擊時刻
 let busy = false;
 
-try { mode = localStorage.getItem(MODE_KEY) || "auto"; } catch {}
+try {
+  const saved = localStorage.getItem(MODE_KEY);
+  mode = saved === "coin" || saved === "manual" ? "coin" : "meihua";
+} catch {}
 if (!MEIHUA_OK) {
-  const r = document.querySelector("input[value=meihua]");
-  r.disabled = true;
-  r.parentElement.title = "此瀏覽器不支援農曆換算，無法使用梅花・時間起卦";
+  const b = document.querySelector("[data-mode=meihua]");
+  b.disabled = true;
+  b.title = "此瀏覽器不支援農曆換算";
+  mode = "coin";
 }
-if (!["auto", "manual", "meihua"].includes(mode) || (mode === "meihua" && !MEIHUA_OK)) mode = "auto";
-document.querySelector(`input[name=mode][value=${mode}]`).checked = true;
 
-function coinsHTML(coins, spin) {
+function setMode(m) {
+  mode = m;
+  $("draw").parentElement.querySelector(".switch").dataset.mode = m;
+  document.querySelectorAll(".switch button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.mode === m)));
+}
+
+function coinsHTML(coins) {
   return `<div class="coins">${coins.map(c =>
-    `<div class="coin${c === 2 ? " back" : ""}${spin ? " spin" : ""}">${c === 3 ? "正" : "反"}</div>`).join("")}</div>`;
+    `<div class="coin spin${c === 2 ? " back" : ""}">${c === 3 ? "正" : "反"}</div>`).join("")}</div>`;
 }
 
-function showProgress(lines, coins) {
-  const i = lines.length - 1, v = lines[i];
+function showProgress(coins) {
+  const i = pending.length - 1, v = pending[i];
   $("result").innerHTML = `<div class="card">
-    ${coinsHTML(coins, true)}
-    <div class="toss-info">第 ${i + 1} 爻：${coins.map(c => c === 3 ? "正" : "反").join("")} → ${coins.join("+")} = ${v}，${LINE_NAME[v]}</div>
-    <div class="pair"><div class="hexbox">${linesHTML(lines, { animateFrom: i })}</div></div>
+    ${coinsHTML(coins)}
+    <div class="toss-info">${POS[i]}爻　${clockOf(times[i])}　${coinText(coins)} ＝ ${v} ${LINE_NAME[v]}</div>
+    <div class="pair"><div class="hexbox">${linesHTML(pending, { animateFrom: i })}</div></div>
   </div>`;
 }
 
 function idleText() {
-  if (mode === "meihua") return "心念一動，點此起卦（取此刻時間）";
-  if (mode === "auto") return pending.length ? "" : "點此起卦";
-  return `點此擲錢　第 ${pending.length + 1} / 6 爻`;
+  return mode === "meihua" ? "起卦" : `擲錢　${pending.length + 1} / 6`;
 }
 function updateUI() {
   $("draw").textContent = idleText();
-  $("reset").hidden = !(mode === "manual" && pending.length > 0);
+  $("reset").hidden = !(mode === "coin" && pending.length > 0);
 }
 
 function finish(lines, calc) {
@@ -461,65 +495,49 @@ function finish(lines, calc) {
   renderHistory();
 }
 
-async function tossOne() {
-  const coins = tossCoins();
-  pending.push(coins.reduce((a, b) => a + b, 0));
-  showProgress(pending, coins);
-}
-
 $("draw").onclick = async () => {
   if (busy) return;
+  const now = Date.now(); // 先取時刻，動畫不影響結果
+  busy = true;
+  $("draw").classList.add("busy");
   if (mode === "meihua") {
-    const cast = meihuaCast(new Date()); // 立刻取時間，動畫不影響結果
-    busy = true;
-    $("draw").classList.add("busy");
-    $("draw").textContent = "取數中…";
+    const cast = meihuaCast(new Date(now));
     for (let i = 1; i <= 6; i++) {
       $("result").innerHTML = `<div class="card"><div class="pair"><div class="hexbox">${linesHTML(cast.lines.slice(0, i), { animateFrom: i - 1 })}</div></div></div>`;
       await sleep(180);
     }
     finish(cast.lines, cast.calc);
-    $("draw").textContent = "再起一卦";
-    $("draw").classList.remove("busy");
-    busy = false;
-    return;
-  }
-  busy = true;
-  $("draw").classList.add("busy");
-  if (mode === "auto") {
-    pending = [];
-    $("draw").textContent = "擲錢中…";
-    for (let i = 0; i < 6; i++) { await tossOne(); await sleep(650); }
   } else {
-    await tossOne();
+    const coins = coinsAt(now);
+    times.push(now);
+    pending.push(coins.reduce((a, b) => a + b, 0));
+    showProgress(coins);
     await sleep(450); // 等硬幣動畫結束，避免連點
+    if (pending.length === 6) {
+      finish(pending, { method: "coin", t: now, times });
+      pending = []; times = [];
+    }
   }
-  if (pending.length === 6) {
-    finish(pending);
-    pending = [];
-    $("draw").textContent = mode === "auto" ? "再起一卦" : "再起一卦（點此擲第 1 爻）";
-    $("reset").hidden = true;
-  } else {
-    updateUI();
-  }
+  updateUI();
   $("draw").classList.remove("busy");
   busy = false;
 };
 
 $("reset").onclick = () => {
-  pending = [];
+  pending = []; times = [];
   $("result").innerHTML = "";
   updateUI();
 };
 
-document.querySelectorAll("input[name=mode]").forEach(r => r.onchange = () => {
-  if (busy) { document.querySelector(`input[name=mode][value=${mode}]`).checked = true; return; }
-  mode = r.value;
+document.querySelectorAll(".switch button").forEach(b => b.onclick = () => {
+  if (busy || b.disabled || b.dataset.mode === mode) return;
+  setMode(b.dataset.mode);
   try { localStorage.setItem(MODE_KEY, mode); } catch {}
   if (pending.length) $("result").innerHTML = "";
-  pending = [];
+  pending = []; times = [];
   updateUI();
 });
+setMode(mode);
 updateUI();
 
 function setStatus(s) { $("status").textContent = s; }
