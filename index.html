@@ -42,14 +42,25 @@
     .click-area:hover { border-color: var(--accent); }
     .click-area.busy { pointer-events: none; opacity: .6; }
     .switch {
-      position: relative; display: grid; grid-template-columns: 1fr 1fr; width: 260px; max-width: 100%;
+      position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; width: 330px; max-width: 100%;
       margin: 14px auto 0; padding: 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--border);
     }
     .switch .knob {
-      position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px;
+      position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 999px;
       background: var(--accent); transition: transform .25s ease;
     }
     .switch[data-mode=coin] .knob { transform: translateX(100%); }
+    .switch[data-mode=yarrow] .knob { transform: translateX(200%); }
+    /* 蓍草 */
+    .yarrow { margin-top: 12px; padding: 14px 12px 10px; border: 2px dashed var(--border); border-radius: 12px; background: var(--card); text-align: center; user-select: none; }
+    .stalks { display: flex; justify-content: space-between; align-items: flex-end; height: 96px; touch-action: none; cursor: ew-resize; position: relative; padding: 0 4px; }
+    .stalk { width: 2px; height: 100%; background: #b59a5b; border-radius: 1px; transition: transform .35s ease, opacity .35s; }
+    .stalk.l { transform: translateX(-10px); }
+    .stalk.r { transform: translateX(10px); }
+    .stalk.gone { opacity: .15; }
+    .trail { position: absolute; pointer-events: none; inset: 0; }
+    .yarrow .prog { margin-top: 8px; font-size: .95em; }
+    .yarrow .step { font-size: .85em; color: var(--muted); min-height: 1.4em; }
     .switch button {
       position: relative; border: 0; background: none; padding: 6px 0; font-size: 1em; letter-spacing: .1em;
       color: var(--muted); transition: color .25s;
@@ -72,14 +83,15 @@
       background: var(--card); border: 1px solid var(--border); border-radius: 12px;
       padding: 16px; margin-top: 16px;
     }
-    .pair { display: flex; justify-content: center; align-items: center; gap: 28px; flex-wrap: wrap; }
-    .hexbox { text-align: center; }
+    /* 本卦、之卦永遠並排；窄螢幕自動縮小，不換行 */
+    .pair { display: flex; justify-content: center; align-items: center; gap: clamp(2px, 2vw, 20px); flex-wrap: nowrap; }
+    .hexbox { text-align: center; padding: 0 20px; min-width: 0; }
     .hexbox .label { font-size: .85em; color: var(--muted); }
-    .hexbox .name { font-size: 1.35em; font-weight: bold; margin-top: 6px; }
-    .arrow { font-size: 1.6em; color: var(--muted); }
-    .lines { display: flex; flex-direction: column-reverse; gap: 9px; width: 132px; margin: 8px auto 0; }
+    .hexbox .name { font-size: clamp(1em, 4.6vw, 1.35em); font-weight: bold; margin-top: 6px; white-space: nowrap; }
+    .arrow { font-size: 1.4em; color: var(--muted); flex: 0 0 auto; }
+    .lines { display: flex; flex-direction: column-reverse; gap: clamp(6px, 2vw, 9px); width: clamp(76px, 27vw, 132px); margin: 8px auto 0; }
     .lines.small { width: 54px; gap: 4px; margin: 0; }
-    .ln { display: flex; align-items: center; height: 14px; position: relative; }
+    .ln { display: flex; align-items: center; height: clamp(10px, 3.4vw, 14px); position: relative; }
     .lines.small .ln { height: 6px; }
     .ln .bar { height: 100%; background: var(--line); border-radius: 2px; }
     .ln.yang .bar { flex: 1; }
@@ -87,7 +99,7 @@
     .ln.yin .bar + .bar { margin-left: auto; }
     .ln.moving .bar { background: var(--accent); }
     .ln .mark {
-      position: absolute; right: -24px; top: 50%; transform: translateY(-50%);
+      position: absolute; right: -18px; top: 50%; transform: translateY(-50%);
       font-size: 14px; color: var(--accent); font-family: sans-serif;
     }
     .ln.pop { animation: pop .25s ease-out; }
@@ -135,8 +147,14 @@
     <span class="knob"></span>
     <button type="button" role="radio" data-mode="meihua">梅花易數</button>
     <button type="button" role="radio" data-mode="coin">金錢卦</button>
+    <button type="button" role="radio" data-mode="yarrow">蓍草法</button>
   </div>
   <div class="click-area" id="draw">起卦</div>
+  <div class="yarrow" id="yarrow" hidden>
+    <div class="stalks" id="stalks"></div>
+    <div class="prog" id="yprog"></div>
+    <div class="step" id="ystep"></div>
+  </div>
   <div class="reset-row"><button id="reset" hidden>重擲</button></div>
 
   <div id="result"></div>
@@ -293,7 +311,7 @@ function judge(text, fallbackType) {
   if (has(/凶/)) return { v: "凶", cls: "bad" };
   if (has(/无攸利/)) return { v: "不利", cls: "bad" };
   if (has(/吉|无不利/)) return { v: "吉", cls: "good" };
-  if (has(/厲|吝|有悔|悔有悔/)) return { v: "需謹慎", cls: "warn" };
+  if (has(/厲|吝|有悔|(?<!无)咎/)) return { v: "需謹慎", cls: "warn" };
   if (has(/勿用|不可|不利/)) return { v: "宜守勿動", cls: "warn" };
   if (has(/无咎|悔亡|无悔/)) return { v: "平", cls: "neutral" };
   if (has(/亨|利/)) return { v: "小吉", cls: "good" };
@@ -352,9 +370,9 @@ function readingHTML(rec, open = true) {
       ${moving.length ? `動爻：${moving.map(i => yaoLabel(i, isYang(rec.lines[i]))).join("、")}` : "六爻安靜，事態穩定、無變化"}
     </div>
     <div class="sec guide">${readingGuide(ben, bian, moving)}</div>
-    ${rec.calc?.method === "meihua" ? meihuaCalcHTML(rec.calc) : rec.calc?.method === "coin" ? coinCalcHTML(rec.calc) : ""}
+    ${rec.calc?.method === "meihua" ? meihuaCalcHTML(rec.calc) : rec.calc?.method === "coin" ? coinCalcHTML(rec.calc) : rec.calc?.method === "yarrow" ? yarrowCalcHTML(rec.calc) : ""}
     <details><summary>什麼是本卦、之卦？</summary>
-      <div class="sec">梅花易數：以起卦時刻算出上下卦，只有一個動爻。<br>金錢卦：每點一次，以當下時刻定三枚錢正反，得一爻，由下往上六次成卦。正面記 3、反面記 2，三枚相加：<br>
+      <div class="sec">梅花易數：以起卦時刻算出上下卦，只有一個動爻。<br>金錢卦：每點一次，以當下時刻定三枚錢正反，得一爻，由下往上六次成卦。<br>蓍草法：四十九根蓍草，每劃一次分為兩堆、掛一、揲四歸奇，三變成一爻，十八變成卦。正面記 3、反面記 2，三枚相加：<br>
       ・7 少陽、8 少陰：<b>靜爻</b>，不變。<br>
       ・9 老陽（○）、6 老陰（×）：<b>動爻</b>，陽極變陰、陰極變陽。</div>
       <div class="sec"><b>本卦</b>＝擲出的原卦，代表所問之事的<b>現況與起點</b>。<br>
@@ -373,7 +391,7 @@ function saveHistory(list) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(list.slice(0, MAX_RECORDS))); }
   catch { setStatus("無法寫入本機儲存（可能為私密瀏覽模式），紀錄不會保留。"); }
 }
-const methodName = r => r.calc?.method === "meihua" ? "梅花易數" : "金錢卦";
+const methodName = r => ({ meihua: "梅花易數", yarrow: "蓍草法" })[r.calc?.method] || "金錢卦";
 const fmtTime = t => new Date(t).toLocaleString("zh-TW", { hour12: false });
 
 function renderHistory() {
@@ -447,7 +465,7 @@ let busy = false;
 
 try {
   const saved = localStorage.getItem(MODE_KEY);
-  mode = saved === "coin" || saved === "manual" ? "coin" : "meihua";
+  mode = saved === "coin" || saved === "manual" ? "coin" : saved === "yarrow" ? "yarrow" : "meihua";
 } catch {}
 if (!MEIHUA_OK) {
   const b = document.querySelector("[data-mode=meihua]");
@@ -458,7 +476,7 @@ if (!MEIHUA_OK) {
 
 function setMode(m) {
   mode = m;
-  $("draw").parentElement.querySelector(".switch").dataset.mode = m;
+  document.querySelector(".switch").dataset.mode = m;
   document.querySelectorAll(".switch button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.mode === m)));
 }
 
@@ -476,12 +494,103 @@ function showProgress(coins) {
   </div>`;
 }
 
+// ---- 蓍草法：大衍之數五十，其用四十有九 ----
+// 每一變：使用者劃過蓍草處「分而為二」→ 右堆「掛一」→ 兩堆各「揲之以四」取餘（餘 0 作 4）→ 歸奇
+// 三變成一爻：所餘蓍數 ÷ 4 = 6／7／8／9；十八變成卦
+const CN_NUM = ["一", "二", "三"];
+let ys = null;      // { remain, step, cur: [{l, r, ra, rb, out}], detail: [] }
+function yarrowReset() { ys = { remain: 49, step: 0, cur: [], detail: [] }; }
+yarrowReset();
+
+function renderStalks(split) {
+  const n = ys.remain;
+  $("stalks").innerHTML = Array.from({ length: n }, (_, i) =>
+    `<span class="stalk${split == null ? "" : i < split ? " l" : " r"}"></span>`).join("");
+}
+function yarrowStatus(msg = "") {
+  const line = pending.length;
+  $("yprog").textContent = `${POS[line]}爻　${CN_NUM[ys.step]}變　${line * 3 + ys.step + 1} / 18`;
+  $("ystep").textContent = msg || "由上往下劃過蓍草，分為兩堆";
+}
+
+async function yarrowSplit(frac) {
+  busy = true;
+  const n = ys.remain;
+  const l = Math.min(1 + Math.floor(frac * (n - 2)), n - 2);   // 左堆 1…n−2 均分對應劃過位置；右堆至少 2 根以便掛一
+  const r = n - l - 1;                                           // 掛一
+  const ra = l % 4 || 4, rb = r % 4 || 4;
+  const out = 1 + ra + rb;
+  renderStalks(l);
+  $("ystep").textContent = `左 ${l}，餘 ${ra}｜右 ${n - l} 掛一，餘 ${rb}｜去 ${out}，存 ${n - out}`;
+  ys.cur.push({ l, r: n - l, ra, rb, out });
+  ys.remain = n - out;
+  ys.step++;
+  await sleep(900);
+  if (ys.step === 3) {
+    const v = ys.remain / 4;
+    pending.push(v);
+    ys.detail.push(ys.cur);
+    $("result").innerHTML = `<div class="card">
+      <div class="toss-info">${POS[pending.length - 1]}爻　存 ${ys.remain} ÷ 4 ＝ ${v} ${LINE_NAME[v]}</div>
+      <div class="pair"><div class="hexbox">${linesHTML(pending, { animateFrom: pending.length - 1 })}</div></div>
+    </div>`;
+    ys.remain = 49; ys.step = 0; ys.cur = [];
+    if (pending.length === 6) {
+      finish(pending, { method: "yarrow", t: Date.now(), detail: ys.detail });
+      pending = [];
+      yarrowReset();
+    }
+  }
+  renderStalks();
+  yarrowStatus();
+  updateUI();
+  busy = false;
+}
+
+// 劃過的手勢：取軌跡穿過蓍草中線處的 x 作為分堆點
+(() => {
+  const el = $("stalks");
+  let pts = null;
+  el.addEventListener("pointerdown", e => {
+    if (busy) return;
+    pts = [[e.clientX, e.clientY]];
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener("pointermove", e => { if (pts) pts.push([e.clientX, e.clientY]); });
+  const end = e => {
+    if (!pts) return;
+    pts.push([e.clientX, e.clientY]);
+    const p = pts; pts = null;
+    let len = 0;
+    for (let i = 1; i < p.length; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+    if (len < 24) { $("ystep").textContent = "請用劃的，不是點"; return; }
+    const rect = el.getBoundingClientRect();
+    const midY = rect.top + rect.height / 2;
+    const [x] = p.reduce((a, b) => Math.abs(b[1] - midY) < Math.abs(a[1] - midY) ? b : a);
+    yarrowSplit(Math.min(Math.max((x - rect.left) / rect.width, 0), 1));
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", () => { pts = null; });
+})();
+
+function yarrowCalcHTML(c) {
+  const rows = c.detail.map((chs, i) => {
+    const left = 49 - chs.reduce((s, x) => s + x.out, 0), v = left / 4;
+    return `${POS[i]}爻　分 ${chs.map(x => `${x.l}/${x.r}`).join("、")}　去 ${chs.map(x => x.out).join("·")}　存 ${left} ＝ ${v} ${LINE_NAME[v]}`;
+  }).reverse().join("<br>");
+  return `<div class="sec calc"><h3>蓍草法取數</h3>${rows}</div>`;
+}
+
 function idleText() {
   return mode === "meihua" ? "起卦" : `擲錢　${pending.length + 1} / 6`;
 }
 function updateUI() {
-  $("draw").textContent = idleText();
-  $("reset").hidden = !(mode === "coin" && pending.length > 0);
+  const y = mode === "yarrow";
+  $("draw").hidden = y;
+  $("yarrow").hidden = !y;
+  if (!y) $("draw").textContent = idleText();
+  $("reset").textContent = y ? "重來" : "重擲";
+  $("reset").hidden = !(mode !== "meihua" && (pending.length > 0 || (y && ys.step > 0)));
 }
 
 function finish(lines, calc) {
@@ -523,8 +632,16 @@ $("draw").onclick = async () => {
   busy = false;
 };
 
-$("reset").onclick = () => {
+function clearProgress() {
   pending = []; times = [];
+  yarrowReset();
+  renderStalks();
+  yarrowStatus();
+}
+
+$("reset").onclick = () => {
+  if (busy) return;
+  clearProgress();
   $("result").innerHTML = "";
   updateUI();
 };
@@ -533,11 +650,12 @@ document.querySelectorAll(".switch button").forEach(b => b.onclick = () => {
   if (busy || b.disabled || b.dataset.mode === mode) return;
   setMode(b.dataset.mode);
   try { localStorage.setItem(MODE_KEY, mode); } catch {}
-  if (pending.length) $("result").innerHTML = "";
-  pending = []; times = [];
+  if (pending.length || ys.step) $("result").innerHTML = "";
+  clearProgress();
   updateUI();
 });
 setMode(mode);
+clearProgress();
 updateUI();
 
 function setStatus(s) { $("status").textContent = s; }
