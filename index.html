@@ -1,151 +1,536 @@
-<!DOCTYPE html><html lang="zh-Hant">
+<!DOCTYPE html>
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>意念起卦</title>
+  <meta name="theme-color" content="#7a2e1d" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <style>
+    :root {
+      --bg: #f4f1ea; --card: #fffdf8; --fg: #2b2622; --muted: #7a716a; --line: #2b2622;
+      --accent: #a5381f; --border: #ddd4c6; --good: #2f7d32; --bad: #c62828; --neutral: #8a7f72;
+      --hl: #fbe9e3; --warn: #b26a00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1b1917; --card: #262320; --fg: #ece6dd; --muted: #a39a90; --line: #ece6dd;
+        --accent: #e07a5f; --border: #3d3833; --good: #81c784; --bad: #ef7b7b; --neutral: #b5aa9c;
+        --hl: #3a2a24; --warn: #f0b04c;
+      }
+    }
+    * { box-sizing: border-box; }
     body {
-      font-family: sans-serif;
-      text-align: center;
-      padding: 2em;
-      background: #f4f4f4;
+      margin: 0; background: var(--bg); color: var(--fg);
+      font-family: "Noto Serif TC", "PMingLiU", "Songti TC", serif;
+      line-height: 1.7;
     }
-    h1 {
-      font-size: 2em;
-      margin-bottom: 0.5em;
-    }
-    #hexagram {
-      font-size: 2em;
-      font-weight: bold;
-      margin-top: 1em;
-    }
-    .section {
-      margin: 1em 0;
-    }
-    .tip {
-      font-size: 0.9em;
-      color: #666;
+    main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { text-align: center; font-size: 1.9em; margin: 0 0 4px; letter-spacing: .1em; }
+    .tip { text-align: center; color: var(--muted); font-size: .92em; }
+    input[type=text] {
+      width: 100%; margin-top: 16px; padding: 10px 12px; font-size: 1em; font-family: inherit;
+      border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg);
     }
     .click-area {
-      margin-top: 2em;
-      padding: 2em;
-      border: 2px dashed #aaa;
-      cursor: pointer;
-      background: white;
+      margin-top: 12px; padding: 1.6em; text-align: center; font-size: 1.2em; letter-spacing: .3em;
+      border: 2px dashed var(--border); border-radius: 12px; background: var(--card);
+      cursor: pointer; user-select: none; transition: background .2s, border-color .2s;
     }
-    .click-area:hover {
-  background: #f0f0f0;
-  border-color: #888;
-}
-    .good {
-  color: green;
-  font-weight: bold;
-}
-.bad {
-  color: red;
-  font-weight: bold;
-}
-.neutral {
-  color: gray;
-  font-weight: bold;
-}
-
+    .click-area:hover { border-color: var(--accent); }
+    .click-area.busy { pointer-events: none; opacity: .6; }
+    .modes { display: flex; justify-content: center; gap: 20px; margin-top: 12px; flex-wrap: wrap; }
+    .modes label { cursor: pointer; }
+    .reset-row { text-align: center; margin-top: 8px; }
+    .coins { display: flex; justify-content: center; gap: 12px; margin: 4px 0 10px; }
+    .coin {
+      width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+      font-weight: bold; border: 2px solid #8a6d1f; background: #d9b44a; color: #4a3505;
+      box-shadow: inset 0 0 0 4px rgba(255,255,255,.25);
+    }
+    .coin.back { background: #b08a2e; }
+    .coin.spin { animation: spin .45s ease-out; }
+    @keyframes spin { from { transform: rotateY(0) translateY(-14px); } to { transform: rotateY(1080deg) translateY(0); } }
+    .toss-info { text-align: center; color: var(--muted); font-size: .9em; }
+    .calc { font-size: .92em; border: 1px dashed var(--border); border-radius: 8px; padding: 8px 10px; }
+    .method { font-size: .75em; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; margin-top: 16px;
+    }
+    .pair { display: flex; justify-content: center; align-items: center; gap: 28px; flex-wrap: wrap; }
+    .hexbox { text-align: center; }
+    .hexbox .label { font-size: .85em; color: var(--muted); }
+    .hexbox .name { font-size: 1.35em; font-weight: bold; margin-top: 6px; }
+    .arrow { font-size: 1.6em; color: var(--muted); }
+    .lines { display: flex; flex-direction: column-reverse; gap: 9px; width: 132px; margin: 8px auto 0; }
+    .lines.small { width: 54px; gap: 4px; margin: 0; }
+    .ln { display: flex; align-items: center; height: 14px; position: relative; }
+    .lines.small .ln { height: 6px; }
+    .ln .bar { height: 100%; background: var(--line); border-radius: 2px; }
+    .ln.yang .bar { flex: 1; }
+    .ln.yin .bar { flex: 0 0 43%; }
+    .ln.yin .bar + .bar { margin-left: auto; }
+    .ln.moving .bar { background: var(--accent); }
+    .ln .mark {
+      position: absolute; right: -24px; top: 50%; transform: translateY(-50%);
+      font-size: 14px; color: var(--accent); font-family: sans-serif;
+    }
+    .ln.pop { animation: pop .25s ease-out; }
+    @keyframes pop { from { opacity: 0; transform: scaleX(.3); } to { opacity: 1; transform: none; } }
+    .summary-line { text-align: center; margin-top: 12px; }
+    .good { color: var(--good); font-weight: bold; }
+    .bad { color: var(--bad); font-weight: bold; }
+    .neutral { color: var(--neutral); font-weight: bold; }
+    .warn { color: var(--warn); font-weight: bold; }
+    .verdict { text-align: center; padding: 10px 12px 14px; margin-bottom: 12px; border-radius: 10px; border: 2px solid currentColor; }
+    .verdict .v { font-size: 2.6em; font-weight: bold; letter-spacing: .15em; line-height: 1.3; }
+    .verdict .src { font-size: .9em; font-weight: normal; color: var(--fg); }
+    .badge { flex: 0 0 auto; padding: 2px 10px; border-radius: 999px; border: 1.5px solid currentColor; font-size: .95em; }
+    details { margin-top: 10px; }
+    details > summary { cursor: pointer; color: var(--accent); }
+    .sec { margin: 10px 0; }
+    .sec h3 { font-size: 1em; margin: 0 0 4px; color: var(--muted); }
+    .yao { padding: 2px 6px; border-radius: 4px; }
+    .yao.hl { background: var(--hl); font-weight: bold; }
+    .guide { border-left: 3px solid var(--accent); padding: 6px 10px; background: var(--hl); border-radius: 4px; }
+    .history-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .history-head h2 { margin: 0; font-size: 1.2em; }
+    button {
+      font-family: inherit; font-size: .9em; padding: 4px 10px; border-radius: 6px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--card); color: var(--fg);
+    }
+    button:hover { border-color: var(--accent); }
+    .rec { border-top: 1px solid var(--border); padding: 8px 0; }
+    .rec > summary { display: flex; align-items: center; gap: 12px; list-style: none; color: var(--fg); }
+    .rec > summary::-webkit-details-marker { display: none; }
+    .rec .meta { flex: 1; min-width: 0; }
+    .rec .time { font-size: .8em; color: var(--muted); }
+    .rec .q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .empty { color: var(--muted); text-align: center; padding: 12px 0; }
+    .footer { text-align: center; margin-top: 2em; font-style: italic; color: var(--muted); }
+    .status { text-align: center; font-size: .8em; color: var(--muted); margin-top: 8px; }
   </style>
 </head>
 <body>
-  <h1>快速意念起卦</h1>
-  <div class="tip">請閉眼默念問題，然後點擊下方區塊以起卦</div>  <div class="click-area" onclick="drawHexagram()">
-    點此起卦
-</div>
-<div id="hexagram" class="section"></div>
-<div id="judgement" class="section"></div>
+<main>
+  <h1>意念起卦</h1>
+  <div class="tip">靜心默念所問之事，再點擊下方區塊起卦</div>
+  <input type="text" id="question" maxlength="120" placeholder="所問之事（選填，會一併記錄）" />
+  <div class="modes" role="radiogroup" aria-label="起卦模式">
+    <label><input type="radio" name="mode" value="auto" checked> 全自動</label>
+    <label><input type="radio" name="mode" value="manual"> 手動擲錢（按六次）</label>
+    <label><input type="radio" name="mode" value="meihua"> 梅花・時間（至毫秒）</label>
+  </div>
+  <div class="click-area" id="draw">點此起卦</div>
+  <div class="reset-row"><button id="reset" hidden>重新擲</button></div>
 
-<!-- 只保留一次這行 -->
-<div id="advice" class="section"></div>
+  <div id="result"></div>
 
-<!-- 新增這一行「整體結果」 -->
-<div id="result" class="section"></div>
-<div style="text-align: center; margin-top: 2em; font-style: italic; color: #555;">
-  不誠不占 不疑不占 不義不占
-</div>
-  <script>
+  <section class="card">
+    <div class="history-head">
+      <h2>起卦紀錄</h2>
+      <div>
+        <button id="export">匯出</button>
+        <button id="clear">清除全部</button>
+      </div>
+    </div>
+    <div id="history"></div>
+  </section>
 
-        const hexagrams = [
-      { name: "乾為天", judgement: "元亨利貞", advice: "堅持正道，萬事起頭有勢。", type: "吉" },
-      { name: "坤為地", judgement: "厚德載物", advice: "順勢而行，柔能克剛。", type: "吉" },
-      { name: "水雷屯", judgement: "剛柔始交，難生於始", advice: "困難是開始，堅持才能破局。", type: "中" },
-      { name: "山水蒙", judgement: "啟蒙之象", advice: "虛心學習，莫急於求成。", type: "中" },
-      { name: "水天需", judgement: "需於郊，利建侯", advice: "耐心等待時機，利於準備。", type: "吉" },
-      { name: "天水訟", judgement: "不利涉大川", advice: "慎防爭執，以和為貴。", type: "凶" },
-      { name: "地水師", judgement: "貞，丈人吉", advice: "領導他人，宜謹慎而正直。", type: "吉" },
-      { name: "水地比", judgement: "吉，原筮，元永貞", advice: "團結互助，共創佳績。", type: "吉" },
-      { name: "風天小畜", judgement: "亨，密雲不雨", advice: "積蓄實力，等待突破。", type: "吉" },
-      { name: "天澤履", judgement: "履虎尾，不咥人，亨", advice: "謹慎行事，方得安穩。", type: "中" },
-      { name: "地天泰", judgement: "小往大來，吉亨", advice: "通達順利，和平之象。", type: "吉" },
-      { name: "天地否", judgement: "否之匪人，不利君子貞", advice: "閉塞不通，應避其鋒。", type: "凶" },
-      { name: "天火同人", judgement: "同人於野，亨", advice: "志同道合，共同進退。", type: "吉" },
-      { name: "火天大有", judgement: "元亨", advice: "光明盛大，珍惜優勢。", type: "吉" },
-      { name: "地山謙", judgement: "亨，君子有終", advice: "謙虛致遠，福至心靈。", type: "吉" },
-      { name: "雷地豫", judgement: "利建侯，行師", advice: "歡樂可鼓舞人心，慎防放逸。", type: "中" },
-      { name: "澤雷隨", judgement: "元亨利貞", advice: "隨時而動，順勢而為。", type: "吉" },
-      { name: "山風蠱", judgement: "元亨，利涉大川，先甲三日，後甲三日", advice: "革除積弊，慎始慎終。", type: "中" },
-      { name: "地澤臨", judgement: "元亨利貞，至於八月有凶", advice: "居高臨下，應慎守德位。", type: "中" },
-      { name: "風地觀", judgement: "觀國之光，利用賓于王", advice: "觀察學習，修身為本。", type: "吉" },
-      { name: "火雷噬嗑", judgement: "亨，利用獄", advice: "剛中有斷，治理明快。", type: "吉" },
-      { name: "山火賁", judgement: "亨，小利有攸往", advice: "文飾其外，充實其內。", type: "中" },
-      { name: "山地剝", judgement: "不利有攸往", advice: "剝極必復，需守正待時。", type: "凶" },
-      { name: "地雷復", judgement: "亨，出入無疾", advice: "回歸正道，重新出發。", type: "吉" },
-      { name: "天雷無妄", judgement: "元亨，利貞", advice: "無妄之災，誠心自守。", type: "中" },
-      { name: "山天大畜", judgement: "利貞，不家食吉，利涉大川", advice: "蓄養德行，謀定後動。", type: "吉" },
-      { name: "山雷頤", judgement: "貞吉，觀頤，自求口實", advice: "養正涵德，飲食有節。", type: "吉" },
-      { name: "澤風大過", judgement: "棟橈，利有攸往，亨", advice: "事已過盛，須穩重調整。", type: "中" },
-      { name: "坎為水", judgement: "習坎，有孚維心，亨，行有尚", advice: "困難重重，堅忍通過。", type: "凶" },
-      { name: "離為火", judgement: "利貞，亨，畜牝牛吉", advice: "依附明智，依理而行。", type: "吉" },
-      { name: "澤山咸", judgement: "亨，利貞，取女吉", advice: "感應之道，以誠相交。", type: "吉" },
-      { name: "雷風恒", judgement: "亨，利貞，利有攸往", advice: "恆常守道，終得其吉。", type: "吉" },
-      { name: "天山遯", judgement: "小利貞", advice: "避其鋒芒，韜光養晦。", type: "中" },
-      { name: "雷天大壯", judgement: "利貞", advice: "剛健有為，慎防驕躁。", type: "吉" },
-      { name: "火地晉", judgement: "康侯用錫馬蕃庶，晝日三接", advice: "晉升進取，光明前途。", type: "吉" },
-      { name: "地火明夷", judgement: "利艱貞", advice: "內明外暗，隱忍求進。", type: "凶" },
-      { name: "風火家人", judgement: "利女貞", advice: "內和外順，家庭有序。", type: "吉" },
-      { name: "火澤睽", judgement: "小事吉", advice: "乖離之象，求同存異。", type: "中" },
-      { name: "水山蹇", judgement: "利西南，不利東北", advice: "行險用難，退守為宜。", type: "凶" },
-      { name: "雷水解", judgement: "利西南，無咎", advice: "解困之機，果斷行動。", type: "吉" },
-      { name: "山澤損", judgement: "有孚，元吉，無咎，可貞，利有攸往", advice: "減損己私，成就大事。", type: "吉" },
-      { name: "風雷益", judgement: "利有攸往，利涉大川", advice: "增益之道，施惠他人。", type: "吉" },
-      { name: "澤天夬", judgement: "揚于王庭，孚號有厲，告自邑，不利即戎，利有攸往", advice: "決斷之象，果敢前行。", type: "吉" },
-      { name: "天火同人", judgement: "同人於野，亨", advice: "志同道合，共同進退。", type: "吉" },
-      { name: "地水師", judgement: "貞，丈人吉", advice: "統御眾人，剛中有德。", type: "吉" },
-      { name: "山雷頤", judgement: "貞吉，觀頤，自求口實", advice: "養德之道，修身為本。", type: "吉" },
-      { name: "風山漸", judgement: "女歸吉，利貞", advice: "漸進而行，得其所安。", type: "吉" },
-      { name: "雷澤歸妹", judgement: "征凶，無攸利", advice: "婚姻之道，順時而行。", type: "凶" },
-      { name: "風水渙", judgement: "亨，王假有廟，利涉大川", advice: "離散重聚，上下同心。", type: "吉" },
-      { name: "天水訟", judgement: "不利涉大川", advice: "爭訟之象，宜息爭安民。", type: "凶" },
-      { name: "地火明夷", judgement: "利艱貞", advice: "光明被蔽，宜避其難。", type: "凶" },
-      { name: "火風鼎", judgement: "元吉，亨", advice: "革故鼎新，轉危為安。", type: "吉" },
-      { name: "風澤中孚", judgement: "豚魚吉，利涉大川，利貞", advice: "誠信為本，行險而穩。", type: "吉" },
-      { name: "雷風恆", judgement: "亨，利貞", advice: "恆久堅持，終得吉祥。", type: "吉" },
-      { name: "天山遯", judgement: "小利貞", advice: "遠避凶險，靜觀其變。", type: "中" },
-      { name: "雷天大壯", judgement: "利貞", advice: "剛健有為，慎防過剛。", type: "吉" },
-      { name: "火水未濟", judgement: "亨，君子以慎辨物居方", advice: "未竟之事，謹慎收尾。", type: "中" },
-      { name: "水火既濟", judgement: "亨，小利貞", advice: "事已成，仍需守成。", type: "吉" }
-    ];
+  <div class="footer">不誠不占　不疑不占　不義不占</div>
+  <div class="status" id="status"></div>
+</main>
 
-function drawHexagram() {
-  const now = new Date();
-  const base = now.getHours() * 10000 + now.getMinutes() * 100 + now.getSeconds();
-  const intent = now.getMilliseconds();
-  const index = (base + intent) % hexagrams.length;
-  const hex = hexagrams[index];
+<script src="data.js"></script>
+<script>
+const STORE_KEY = "gua-history-v1";
+const MAX_RECORDS = 1000;
+const POS = ["初", "二", "三", "四", "五", "上"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  document.getElementById("hexagram").innerText = hex.name;
-  document.getElementById("judgement").innerText = "卦辭：" + hex.judgement;
-  document.getElementById("advice").innerText = "建議：" + hex.advice;
-  document.getElementById("result").innerHTML =
-    "整體：<span class='" +
-    (hex.type === "吉" ? "good" : hex.type === "凶" ? "bad" : "neutral") +
-    "'>" + hex.type + "</span>";
+// ---- 起卦：三錢法；每爻 6 老陰(動) / 7 少陽 / 8 少陰 / 9 老陽(動) ----
+function tossCoins() {
+  const r = new Uint8Array(3);
+  crypto.getRandomValues(r);
+  return [...r].map(v => (v & 1) ? 3 : 2); // 3 = 正面，2 = 反面
+}
+const LINE_NAME = { 6: "老陰（動）", 7: "少陽", 8: "少陰", 9: "老陽（動）" };
+
+// ---- 梅花易數・時間起卦（延伸至毫秒）----
+// 上卦 =（年支數＋農曆月＋農曆日＋時辰數）÷ 8 取餘（餘 0 作 8）
+// 下卦 =（上式總和＋當日毫秒數）÷ 8 取餘；動爻 = 同一總和 ÷ 6 取餘（餘 0 作 6）
+// 先天八卦數：1 乾 2 兌 3 離 4 震 5 巽 6 坎 7 艮 8 坤；地支數：子 1 … 亥 12
+const BRANCHES = "子丑寅卯辰巳午未申酉戌亥";
+const XIANTIAN = ["", "乾", "兌", "離", "震", "巽", "坎", "艮", "坤"];
+const LUNAR_FMT = (() => {
+  try { return new Intl.DateTimeFormat("en-u-ca-chinese", { year: "numeric", month: "numeric", day: "numeric" }); }
+  catch { return null; }
+})();
+function lunarDate(d) {
+  const p = Object.fromEntries(LUNAR_FMT.formatToParts(d).map(x => [x.type, x.value]));
+  const year = Number(p.relatedYear ?? p.year);
+  const leap = /bis/.test(p.month);
+  return { year, month: parseInt(p.month, 10), leap, day: Number(p.day) };
+}
+const MEIHUA_OK = (() => { try { const l = lunarDate(new Date(2024, 1, 10)); return l.year === 2024 && l.month === 1 && l.day === 1; } catch { return false; } })();
+
+function meihuaCast(d) {
+  const lu = lunarDate(d);
+  const yIdx = ((lu.year - 4) % 12 + 12) % 12;            // 1984 甲子年 → 子
+  const hIdx = Math.floor(((d.getHours() + 1) % 24) / 2); // 23:00–00:59 子時
+  const y = yIdx + 1, h = hIdx + 1;
+  const ms = ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1000 + d.getMilliseconds();
+  const sumA = y + lu.month + lu.day + h;
+  const sumB = sumA + ms;
+  const up = sumA % 8 || 8, lo = sumB % 8 || 8, mv = sumB % 6 || 6;
+  const bits = TRIGRAMS[XIANTIAN[lo]].bits + TRIGRAMS[XIANTIAN[up]].bits;
+  const lines = [...bits].map((b, i) => i === mv - 1 ? (b === "1" ? 9 : 6) : (b === "1" ? 7 : 8));
+  return {
+    lines,
+    calc: {
+      method: "meihua", t: d.getTime(),
+      yearBranch: BRANCHES[yIdx], y, lunar: `${lu.leap ? "閏" : ""}${lu.month}月${lu.day}日`, m: lu.month, d: lu.day,
+      hourBranch: BRANCHES[hIdx], h, ms, sumA, sumB, up, lo, mv,
+    },
+  };
+}
+function meihuaCalcHTML(c) {
+  const t = new Date(c.t);
+  const pad = (n, w = 2) => String(n).padStart(w, "0");
+  const clock = `${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}.${pad(t.getMilliseconds(), 3)}`;
+  return `<div class="sec calc"><h3>梅花・時間起卦計算</h3>
+    起卦時刻：${t.toLocaleDateString("zh-TW")} ${clock}（農曆 ${c.lunar}，${c.yearBranch}年 ${c.hourBranch}時）<br>
+    年支 ${c.yearBranch}=${c.y}　＋　月 ${c.m}　＋　日 ${c.d}　＋　時 ${c.hourBranch}=${c.h}　＝　<b>${c.sumA}</b><br>
+    上卦：${c.sumA} ÷ 8 餘 ${c.sumA % 8} → ${c.up} ${XIANTIAN[c.up]}<br>
+    當日毫秒數：${c.ms.toLocaleString()}　→　${c.sumA} ＋ ${c.ms.toLocaleString()} ＝ <b>${c.sumB.toLocaleString()}</b><br>
+    下卦：${c.sumB.toLocaleString()} ÷ 8 餘 ${c.sumB % 8} → ${c.lo} ${XIANTIAN[c.lo]}<br>
+    動爻：${c.sumB.toLocaleString()} ÷ 6 餘 ${c.sumB % 6} → 第 ${c.mv} 爻（${POS[c.mv - 1]}爻）
+  </div>`;
+}
+const isYang = v => v === 7 || v === 9;
+const isMoving = v => v === 6 || v === 9;
+
+function analyze(lines) {
+  const benBits = lines.map(v => isYang(v) ? "1" : "0").join("");
+  const bianBits = lines.map(v => (isYang(v) !== isMoving(v)) ? "1" : "0").join("");
+  const moving = lines.map((v, i) => isMoving(v) ? i : -1).filter(i => i >= 0);
+  return { ben: HEX_BY_BITS[benBits], bian: moving.length ? HEX_BY_BITS[bianBits] : null, moving };
 }
 
-  </script></body>
+function yaoLabel(i, yang) {
+  const n = yang ? "九" : "六";
+  return i === 0 ? "初" + n : i === 5 ? "上" + n : n + POS[i];
+}
+
+// 朱熹《易學啟蒙》通行的動爻取用法
+function readingGuide(ben, bian, moving) {
+  const still = [0, 1, 2, 3, 4, 5].filter(i => !moving.includes(i));
+  const lbl = (h, i) => `${h.name}卦${yaoLabel(i, h.bits[i] === "1")}`;
+  switch (moving.length) {
+    case 0: return `六爻皆靜：以本卦（${ben.name}）卦辭為主。`;
+    case 1: return `一爻動：以本卦動爻「${lbl(ben, moving[0])}」爻辭為主。`;
+    case 2: return `二爻動：以本卦兩動爻爻辭占，以上者「${lbl(ben, moving[1])}」為主。`;
+    case 3: return `三爻動：以本卦（${ben.name}）與之卦（${bian.name}）卦辭合參，本卦為主。`;
+    case 4: return `四爻動：以之卦兩靜爻爻辭占，以下者「${lbl(bian, still[0])}」為主。`;
+    case 5: return `五爻動：以之卦靜爻「${lbl(bian, still[0])}」爻辭為主。`;
+    case 6:
+      if (ben.no === 1) return "六爻皆動：乾卦占「用九」。";
+      if (ben.no === 2) return "六爻皆動：坤卦占「用六」。";
+      return `六爻皆動：以之卦（${bian.name}）卦辭為主。`;
+  }
+}
+
+// 依動爻規則取出「這一卦真正要看的那句話」，再從文字判定吉凶
+function keyText(ben, bian, moving) {
+  const still = [0, 1, 2, 3, 4, 5].filter(i => !moving.includes(i));
+  const yao = (h, i) => ({ src: `${h.name}卦${yaoLabel(i, h.bits[i] === "1")}`, text: h.yao[i], hex: h });
+  switch (moving.length) {
+    case 0: return { src: `${ben.name}卦卦辭`, text: ben.gua, hex: ben };
+    case 1: return yao(ben, moving[0]);
+    case 2: return yao(ben, moving[1]);
+    case 3: return { src: `${ben.name}卦卦辭（參之卦${bian.name}）`, text: ben.gua, hex: ben };
+    case 4: return yao(bian, still[0]);
+    case 5: return yao(bian, still[0]);
+    case 6:
+      if (ben.no === 1 || ben.no === 2) return { src: `${ben.name}卦${ben.no === 1 ? "用九" : "用六"}`, text: ben.yong, hex: ben };
+      return { src: `${bian.name}卦卦辭`, text: bian.gua, hex: bian };
+  }
+}
+function judge(text, fallbackType) {
+  const has = re => re.test(text);
+  if (has(/元吉|大吉/)) return { v: "大吉", cls: "good" };
+  if (has(/凶/) && has(/吉/)) return { v: "吉凶參半", cls: "neutral" };
+  if (has(/凶/)) return { v: "凶", cls: "bad" };
+  if (has(/无攸利/)) return { v: "不利", cls: "bad" };
+  if (has(/吉|无不利/)) return { v: "吉", cls: "good" };
+  if (has(/厲|吝|有悔|悔有悔/)) return { v: "需謹慎", cls: "warn" };
+  if (has(/勿用|不可|不利/)) return { v: "宜守勿動", cls: "warn" };
+  if (has(/无咎|悔亡|无悔/)) return { v: "平", cls: "neutral" };
+  if (has(/亨|利/)) return { v: "小吉", cls: "good" };
+  return fallbackType === "吉" ? { v: "小吉", cls: "good" } : fallbackType === "凶" ? { v: "偏凶", cls: "bad" } : { v: "平", cls: "neutral" };
+}
+function verdict(rec) {
+  const { ben, bian, moving } = analyze(rec.lines);
+  const k = keyText(ben, bian, moving);
+  return { ...k, ...judge(k.text, k.hex.type) };
+}
+
+// ---- 繪圖 ----
+function linesHTML(lines, { small = false, animateFrom = -1 } = {}) {
+  // lines：6..9 的數值陣列（可不足 6 爻，用於動畫）
+  return `<div class="lines${small ? " small" : ""}">` + lines.map((v, i) => {
+    const yang = isYang(v), mv = isMoving(v);
+    const cls = `ln ${yang ? "yang" : "yin"}${mv ? " moving" : ""}${i >= animateFrom && animateFrom >= 0 ? " pop" : ""}`;
+    const bars = yang ? `<span class="bar"></span>` : `<span class="bar"></span><span class="bar"></span>`;
+    const mark = !small && mv ? `<span class="mark">${v === 9 ? "○" : "×"}</span>` : "";
+    return `<div class="${cls}">${bars}${mark}</div>`;
+  }).join("") + `</div>`;
+}
+const bitsToLines = bits => [...bits].map(b => b === "1" ? 7 : 8);
+const typeClass = t => t === "吉" ? "good" : t === "凶" ? "bad" : "neutral";
+
+function hexDetailHTML(h, highlight = [], title = "") {
+  const yao = h.yao.map((t, i) =>
+    `<div class="yao${highlight.includes(i) ? " hl" : ""}">${yaoLabel(i, h.bits[i] === "1")}：${esc(t)}</div>`).join("");
+  const yong = h.yong ? `<div class="yao${highlight.length === 6 ? " hl" : ""}">${h.no === 1 ? "用九" : "用六"}：${esc(h.yong)}</div>` : "";
+  return `
+    <div class="sec"><h3>${title}第 ${h.no} 卦　${h.full}（上${h.up}${TRIGRAMS[h.up].sym} 下${h.lo}${TRIGRAMS[h.lo].sym}）</h3></div>
+    <div class="sec"><h3>白話</h3>${esc(h.plain)}</div>
+    <div class="sec"><h3>卦辭</h3>${esc(h.gua)}</div>
+    <div class="sec"><h3>大象傳</h3>${esc(h.xiang)}</div>
+    <div class="sec"><h3>爻辭</h3>${yao}${yong}</div>`;
+}
+
+function readingHTML(rec, open = true) {
+  const { ben, bian, moving } = analyze(rec.lines);
+  const still = [0, 1, 2, 3, 4, 5].filter(i => !moving.includes(i));
+  const bianHL = moving.length === 4 || moving.length === 5 ? still : [];
+  const vd = verdict(rec);
+  return `
+    <div class="verdict ${vd.cls}">
+      <div class="v">${vd.v}</div>
+      <div class="src">依據：${vd.src}「${esc(vd.text)}」</div>
+    </div>
+    <div class="pair">
+      <div class="hexbox"><div class="label">本卦</div>${linesHTML(rec.lines)}<div class="name">${ben.full}</div></div>
+      ${bian ? `<div class="arrow">→</div>
+      <div class="hexbox"><div class="label">之卦（變卦）</div>${linesHTML(bitsToLines(bian.bits))}<div class="name">${bian.full}</div></div>` : ""}
+    </div>
+    <div class="summary-line">
+      <b>現況（本卦）</b>：${esc(ben.plain)}<br>
+      ${bian ? `<b>走向（之卦）</b>：${esc(bian.plain)}<br>` : ""}
+      ${moving.length ? `動爻：${moving.map(i => yaoLabel(i, isYang(rec.lines[i]))).join("、")}` : "六爻安靜，事態穩定、無變化"}
+    </div>
+    <div class="sec guide">${readingGuide(ben, bian, moving)}</div>
+    ${rec.calc?.method === "meihua" ? meihuaCalcHTML(rec.calc) : ""}
+    <details><summary>什麼是本卦、之卦？</summary>
+      <div class="sec">【梅花・時間】由起卦時刻算出上下卦，固定只有一個動爻（見上方計算）。<br>【三錢法】三枚錢擲一次得一爻，由下往上共六次。正面記 3、反面記 2，三枚相加：<br>
+      ・7 少陽、8 少陰：<b>靜爻</b>，不變。<br>
+      ・9 老陽（○）、6 老陰（×）：<b>動爻</b>，陽極變陰、陰極變陽。</div>
+      <div class="sec"><b>本卦</b>＝擲出的原卦，代表所問之事的<b>現況與起點</b>。<br>
+      <b>之卦（變卦）</b>＝把動爻陰陽翻轉後得到的卦，代表事情的<b>發展方向與結果</b>。沒有動爻就沒有之卦，表示局面穩定。</div>
+      <div class="sec">動爻越少，答案越集中在本卦；動爻越多，重心越往之卦移。上方紅框即依朱熹《易學啟蒙》規則指出該看哪一句，最上方的吉凶也是由那一句判定。</div>
+    </details>
+    <details${open ? " open" : ""}><summary>展開本卦解釋：${ben.full}</summary>${hexDetailHTML(ben, moving, "本卦　")}</details>
+    ${bian ? `<details><summary>展開之卦解釋：${bian.full}</summary>${hexDetailHTML(bian, bianHL, "之卦　")}</details>` : ""}`;
+}
+
+// ---- 紀錄 ----
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; }
+}
+function saveHistory(list) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(list.slice(0, MAX_RECORDS))); }
+  catch { setStatus("無法寫入本機儲存（可能為私密瀏覽模式），紀錄不會保留。"); }
+}
+const fmtTime = t => new Date(t).toLocaleString("zh-TW", { hour12: false });
+
+function renderHistory() {
+  const list = loadHistory();
+  if (!list.length) { $("history").innerHTML = `<div class="empty">尚無紀錄</div>`; return; }
+  $("history").innerHTML = list.map(rec => {
+    const { ben, bian } = analyze(rec.lines);
+    const vd = verdict(rec);
+    return `<details class="rec" data-id="${rec.id}">
+      <summary>
+        ${linesHTML(rec.lines, { small: true })}
+        <div class="meta">
+          <div class="time">${fmtTime(rec.t)}<span class="method">${rec.calc?.method === "meihua" ? "梅花・時間" : "三錢法"}</span></div>
+          <div class="q">${rec.q ? esc(rec.q) : "（未填問題）"}</div>
+          <div>${ben.full}${bian ? " → " + bian.full : ""}</div>
+        </div>
+        <span class="badge ${vd.cls}">${vd.v}</span>
+      </summary>
+      <div class="rec-body"></div>
+      <div style="text-align:right;margin-top:6px"><button data-del="${rec.id}">刪除此筆</button></div>
+    </details>`;
+  }).join("");
+}
+
+// 展開時才產生內容，避免紀錄多時一次渲染太大
+$("history").addEventListener("toggle", e => {
+  const d = e.target;
+  if (!d.classList?.contains("rec") || !d.open) return;
+  const body = d.querySelector(".rec-body");
+  if (body.dataset.done) return;
+  const rec = loadHistory().find(r => String(r.id) === d.dataset.id);
+  if (rec) { body.innerHTML = readingHTML(rec, false); body.dataset.done = "1"; }
+}, true);
+
+$("history").addEventListener("click", e => {
+  const id = e.target.dataset?.del;
+  if (!id) return;
+  if (!confirm("確定刪除這筆紀錄？")) return;
+  saveHistory(loadHistory().filter(r => String(r.id) !== id));
+  renderHistory();
+});
+
+$("clear").onclick = () => {
+  const n = loadHistory().length;
+  if (!n) return;
+  if (!confirm(`確定清除全部 ${n} 筆紀錄？此動作無法復原（可先按「匯出」備份）。`)) return;
+  saveHistory([]);
+  renderHistory();
+};
+
+$("export").onclick = () => {
+  const list = loadHistory().map(r => {
+    const { ben, bian, moving } = analyze(r.lines);
+    return { 時間: fmtTime(r.t), 方法: r.calc?.method === "meihua" ? "梅花・時間（毫秒）" : "三錢法", 問題: r.q, 爻值由下而上: r.lines.join(""), 本卦: ben.full, 之卦: bian ? bian.full : "", 動爻: moving.map(i => POS[i]).join("") };
+  });
+  const blob = new Blob([JSON.stringify(list, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `起卦紀錄_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+// ---- 起卦流程：全自動（一按六爻）／手動（一按一爻，按六次）----
+const MODE_KEY = "gua-mode";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let mode = "auto";
+let pending = [];   // 手動模式已擲出的爻
+let busy = false;
+
+try { mode = localStorage.getItem(MODE_KEY) || "auto"; } catch {}
+if (!MEIHUA_OK) {
+  const r = document.querySelector("input[value=meihua]");
+  r.disabled = true;
+  r.parentElement.title = "此瀏覽器不支援農曆換算，無法使用梅花・時間起卦";
+}
+if (!["auto", "manual", "meihua"].includes(mode) || (mode === "meihua" && !MEIHUA_OK)) mode = "auto";
+document.querySelector(`input[name=mode][value=${mode}]`).checked = true;
+
+function coinsHTML(coins, spin) {
+  return `<div class="coins">${coins.map(c =>
+    `<div class="coin${c === 2 ? " back" : ""}${spin ? " spin" : ""}">${c === 3 ? "正" : "反"}</div>`).join("")}</div>`;
+}
+
+function showProgress(lines, coins) {
+  const i = lines.length - 1, v = lines[i];
+  $("result").innerHTML = `<div class="card">
+    ${coinsHTML(coins, true)}
+    <div class="toss-info">第 ${i + 1} 爻：${coins.map(c => c === 3 ? "正" : "反").join("")} → ${coins.join("+")} = ${v}，${LINE_NAME[v]}</div>
+    <div class="pair"><div class="hexbox">${linesHTML(lines, { animateFrom: i })}</div></div>
+  </div>`;
+}
+
+function idleText() {
+  if (mode === "meihua") return "心念一動，點此起卦（取此刻時間）";
+  if (mode === "auto") return pending.length ? "" : "點此起卦";
+  return `點此擲錢　第 ${pending.length + 1} / 6 爻`;
+}
+function updateUI() {
+  $("draw").textContent = idleText();
+  $("reset").hidden = !(mode === "manual" && pending.length > 0);
+}
+
+function finish(lines, calc) {
+  const now = calc?.t ?? Date.now();
+  const rec = { id: now, t: now, q: $("question").value.trim(), lines };
+  if (calc) rec.calc = calc;
+  const list = loadHistory();
+  list.unshift(rec);
+  saveHistory(list);
+  $("result").innerHTML = `<div class="card">${rec.q ? `<div class="tip">問：${esc(rec.q)}</div>` : ""}${readingHTML(rec, true)}</div>`;
+  renderHistory();
+}
+
+async function tossOne() {
+  const coins = tossCoins();
+  pending.push(coins.reduce((a, b) => a + b, 0));
+  showProgress(pending, coins);
+}
+
+$("draw").onclick = async () => {
+  if (busy) return;
+  if (mode === "meihua") {
+    const cast = meihuaCast(new Date()); // 立刻取時間，動畫不影響結果
+    busy = true;
+    $("draw").classList.add("busy");
+    $("draw").textContent = "取數中…";
+    for (let i = 1; i <= 6; i++) {
+      $("result").innerHTML = `<div class="card"><div class="pair"><div class="hexbox">${linesHTML(cast.lines.slice(0, i), { animateFrom: i - 1 })}</div></div></div>`;
+      await sleep(180);
+    }
+    finish(cast.lines, cast.calc);
+    $("draw").textContent = "再起一卦";
+    $("draw").classList.remove("busy");
+    busy = false;
+    return;
+  }
+  busy = true;
+  $("draw").classList.add("busy");
+  if (mode === "auto") {
+    pending = [];
+    $("draw").textContent = "擲錢中…";
+    for (let i = 0; i < 6; i++) { await tossOne(); await sleep(650); }
+  } else {
+    await tossOne();
+    await sleep(450); // 等硬幣動畫結束，避免連點
+  }
+  if (pending.length === 6) {
+    finish(pending);
+    pending = [];
+    $("draw").textContent = mode === "auto" ? "再起一卦" : "再起一卦（點此擲第 1 爻）";
+    $("reset").hidden = true;
+  } else {
+    updateUI();
+  }
+  $("draw").classList.remove("busy");
+  busy = false;
+};
+
+$("reset").onclick = () => {
+  pending = [];
+  $("result").innerHTML = "";
+  updateUI();
+};
+
+document.querySelectorAll("input[name=mode]").forEach(r => r.onchange = () => {
+  if (busy) { document.querySelector(`input[name=mode][value=${mode}]`).checked = true; return; }
+  mode = r.value;
+  try { localStorage.setItem(MODE_KEY, mode); } catch {}
+  if (pending.length) $("result").innerHTML = "";
+  pending = [];
+  updateUI();
+});
+updateUI();
+
+function setStatus(s) { $("status").textContent = s; }
+renderHistory();
+
+// ---- 離線快取（需 https 或 localhost）----
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  navigator.serviceWorker.register("sw.js").then(() => {
+    setStatus(navigator.serviceWorker.controller ? "已可離線使用" : "首次載入完成，之後可離線使用");
+  }).catch(() => setStatus(""));
+}
+</script>
+</body>
 </html>
